@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tontine Manager</title>
+<style>
+:root{--navy:#12345b;--bg:#f4f7fb;--card:#fff;--text:#172033;--muted:#667085;--line:#d9e0ea;--danger:#b42318}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+header{background:var(--navy);color:white;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{font-size:22px;margin:0}.container{max-width:1200px;margin:auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px;box-shadow:0 2px 8px #00000008}
+h2{font-size:18px;margin:0 0 14px}h3{font-size:15px;margin:16px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}input,select,button{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+button{background:var(--navy);color:#fff;border:0;cursor:pointer;font-weight:700}button.secondary{background:#e8eef6;color:var(--navy)}button.danger{background:var(--danger)}button.small{width:auto;padding:7px 10px;font-size:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{width:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px;border-bottom:1px solid var(--line);text-align:left}th{background:#f7f9fc}
+.stat{font-size:22px;font-weight:800}.muted{color:var(--muted);font-size:12px}.positive{color:#067647}.negative{color:var(--danger)}
+.hidden{display:none!important}.login{max-width:420px;margin:50px auto}.tabs{display:flex;gap:5px;margin-bottom:15px}.tabs button{flex:1}.empty{text-align:center;color:var(--muted);padding:20px}
+@media(max-width:800px){.grid,.grid3{grid-template-columns:1fr 1fr}}@media(max-width:520px){.grid,.grid3{grid-template-columns:1fr}.container{padding:12px}header{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header>
+  <h1>📒 Tontine Manager</h1>
+  <button id="logoutBtn" class="small secondary hidden" onclick="logout()">Déconnexion</button>
+</header>
+
+<div id="authView" class="container">
+  <div class="card login">
+    <div class="tabs">
+      <button id="loginTab" onclick="showAuth('login')">Connexion</button>
+      <button id="registerTab" class="secondary" onclick="showAuth('register')">Inscription</button>
+    </div>
+    <div id="loginForm">
+      <label>Téléphone ou e-mail</label><input id="loginId" autocomplete="username">
+      <label style="margin-top:10px">Mot de passe</label><input id="loginPass" type="password" autocomplete="current-password">
+      <div class="actions"><button onclick="login()">Se connecter</button></div>
+    </div>
+    <div id="registerForm" class="hidden">
+      <label>Nom et prénoms</label><input id="regName">
+      <label style="margin-top:10px">Téléphone ou e-mail</label><input id="regId" autocomplete="username">
+      <label style="margin-top:10px">Mot de passe</label><input id="regPass" type="password" autocomplete="new-password">
+      <div class="actions"><button onclick="register()">Créer mon compte</button></div>
+    </div>
+    <p id="authMsg" class="muted"></p>
+  </div>
+</div>
+
+<div id="appView" class="hidden">
+<main class="container">
+  <div class="grid">
+    <div class="card"><div class="muted">Membres</div><div class="stat" id="sMembers">0</div></div>
+    <div class="card"><div class="muted">Entrées</div><div class="stat positive" id="sIn">0 FCFA</div></div>
+    <div class="card"><div class="muted">Sorties</div><div class="stat negative" id="sOut">0 FCFA</div></div>
+    <div class="card"><div class="muted">Caisse</div><div class="stat" id="sCash">0 FCFA</div></div>
+  </div>
+
+  <section class="card">
+    <h2>Ajouter / Modifier un membre</h2>
+    <input type="hidden" id="memberOld">
+    <div class="grid">
+      <div><label>N° carnet</label><input id="mBook"></div>
+      <div><label>Nom et prénoms</label><input id="mName"></div>
+      <div><label>Mise</label><input id="mStake" type="number" min="0"></div>
+      <div><label>Téléphone</label><input id="mPhone"></div>
+    </div>
+    <div class="actions"><button onclick="saveMember()">Enregistrer le membre</button><button class="secondary" onclick="clearMember()">Annuler</button></div>
+    <h3>Liste des membres</h3>
+    <div id="membersTable"></div>
+  </section>
+
+  <section class="card">
+    <h2>Enregistrer une cotisation</h2>
+    <div class="grid">
+      <div><label>N° carnet</label><select id="cBook" onchange="fillMember()"></select></div>
+      <div><label>Nom et prénoms</label><input id="cName" readonly></div>
+      <div><label>Mise</label><input id="cStake" type="number" readonly></div>
+      <div><label>Nombre de mise</label><input id="cCount" type="number" min="1" value="1"></div>
+    </div>
+    <div class="grid3" style="margin-top:12px">
+      <div><label>Montant</label><input id="cAmount" type="number" min="0"></div>
+      <div><label>Date</label><input id="cDate" type="date"></div>
+      <div><label>Référence / observation</label><input id="cNote"></div>
+    </div>
+    <div class="actions"><button onclick="addContribution()">Enregistrer la cotisation</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Retraits : Cotisations / Mise brute</h2>
+    <div class="grid3">
+      <div><label>N° carnet</label><input id="rBook"></div>
+      <div><label>Montant</label><input id="rAmount" type="number" min="0"></div>
+      <div><label>Date</label><input id="rDate" type="date"></div>
+    </div>
+    <div style="margin-top:12px"><label>Observation</label><input id="rNote"></div>
+    <div class="actions"><button class="danger" onclick="addWithdrawal()">Enregistrer le retrait</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Historique des opérations</h2><p class="muted">Modifier une opération met automatiquement à jour l’historique, les rapports et la situation de la caisse.</p>
+    <div class="grid3">
+      <div><label>Du</label><input id="fromDate" type="date" onchange="render()"></div>
+      <div><label>Au</label><input id="toDate" type="date" onchange="render()"></div>
+      <div><label>Type</label><select id="typeFilter" onchange="render()"><option value="">Toutes</option><option value="cotisation">Cotisations</option><option value="retrait">Retraits</option></select></div>
+    </div>
+    <div id="operationsTable" style="margin-top:15px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Rapports & situation de la caisse</h2>
+    <div class="grid3">
+      <div><label>Période</label><select id="reportPeriod" onchange="renderReports()"><option value="day">Journalière</option><option value="month">Mensuelle</option><option value="year">Annuelle</option></select></div>
+      <div><label>Date de référence</label><input id="reportDate" type="date" onchange="renderReports()"></div>
+      <div><label>Solde</label><div class="stat" id="reportCash">0 FCFA</div></div>
+    </div>
+    <div id="reportDetails" style="margin-top:15px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Sauvegarde des données</h2>
+    <p class="muted">Cette version gratuite stocke les données dans le navigateur de cet appareil.</p>
+    <div class="actions">
+      <button onclick="downloadBackup()">Sauvegarder / exporter</button>
+      <button class="secondary" onclick="document.getElementById('backupFile').click()">Restaurer une sauvegarde</button>
+      <button class="danger" onclick="resetData()">Effacer toutes les données</button>
+      <input id="backupFile" type="file" accept=".json" class="hidden" onchange="restoreBackup(event)">
+    </div>
+  </section>
+</main>
+</div>
+
+
+<div id="editOpModal" class="hidden" style="position:fixed;inset:0;background:#0008;z-index:20;padding:20px">
+  <div class="card" style="max-width:650px;margin:40px auto">
+    <h2>Modifier l'opération</h2>
+    <input type="hidden" id="editOpId">
+    <div class="grid">
+      <div><label>Type</label><select id="editType" disabled><option value="cotisation">Cotisation</option><option value="retrait">Retrait</option></select></div>
+      <div><label>N° carnet</label><input id="editBook"></div>
+      <div><label>Date</label><input id="editDate" type="date"></div>
+      <div><label>Montant</label><input id="editAmount" type="number" min="0"></div>
+    </div>
+    <div id="editContributionFields" class="grid3" style="margin-top:12px">
+      <div><label>Nom et prénoms</label><input id="editName"></div>
+      <div><label>Mise</label><input id="editStake" type="number" min="0"></div>
+      <div><label>Nombre de mise</label><input id="editCount" type="number" min="1"></div>
+    </div>
+    <div style="margin-top:12px"><label>Observation</label><input id="editNote"></div>
+    <div class="actions">
+      <button onclick="saveEditedOperation()">Enregistrer les modifications</button>
+      <button class="secondary" onclick="closeEditOperation()">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY='tontine_manager_v1';
+let db=JSON.parse(localStorage.getItem(KEY)||'null')||{users:[],currentUser:null,members:[],operations:[]};
+function persist(){localStorage.setItem(KEY,JSON.stringify(db));}
+function today(){return new Date().toISOString().slice(0,10)}
+function money(n){return new Intl.NumberFormat('fr-FR').format(Number(n)||0)+' FCFA'}
+function showAuth(mode){document.getElementById('loginForm').classList.toggle('hidden',mode!=='login');document.getElementById('registerForm').classList.toggle('hidden',mode!=='register');document.getElementById('loginTab').classList.toggle('secondary',mode!=='login');document.getElementById('registerTab').classList.toggle('secondary',mode==='login');}
+function msg(t){document.getElementById('authMsg').textContent=t}
+function register(){
+ const name=regName.value.trim(), id=regId.value.trim().toLowerCase(), pass=regPass.value;
+ if(!name||!id||!pass)return msg('Veuillez remplir tous les champs.');
+ if(db.users.some(u=>u.id===id))return msg('Ce compte existe déjà.');
+ db.users.push({name,id,pass}); db.currentUser=id; persist(); startApp();
+}
+function login(){
+ const id=loginId.value.trim().toLowerCase(), pass=loginPass.value;
+ const u=db.users.find(x=>x.id===id&&x.pass===pass);
+ if(!u)return msg('Identifiants incorrects.');
+ db.currentUser=id; persist(); startApp();
+}
+function logout(){db.currentUser=null;persist();location.reload()}
+function startApp(){authView.classList.add('hidden');appView.classList.remove('hidden');logoutBtn.classList.remove('hidden');cDate.value=today();rDate.value=today();reportDate.value=today();render()}
+function saveMember(){
+ const book=mBook.value.trim(), name=mName.value.trim(), stake=Number(mStake.value), phone=mPhone.value.trim(), old=memberOld.value;
+ if(!book||!name||!stake)return alert('N° carnet, nom et mise sont obligatoires.');
+ if(old && old!==book && db.members.some(m=>m.book===book))return alert('Ce N° carnet existe déjà.');
+ if(!old && db.members.some(m=>m.book===book))return alert('Ce N° carnet existe déjà.');
+ if(old){const m=db.members.find(x=>x.book===old);Object.assign(m,{book,name,stake,phone});db.operations.filter(o=>o.book===old).forEach(o=>{o.book=book;if(o.type==='cotisation'){o.name=name;o.stake=stake;}})}else db.members.push({book,name,stake,phone});
+ clearMember();persist();render();
+}
+function editMember(book){const m=db.members.find(x=>x.book===book);memberOld.value=m.book;mBook.value=m.book;mName.value=m.name;mStake.value=m.stake;mPhone.value=m.phone;scrollTo({top:0,behavior:'smooth'})}
+function deleteMember(book){if(confirm('Supprimer ce membre ?')){db.members=db.members.filter(m=>m.book!==book);persist();render()}}
+function clearMember(){memberOld.value='';mBook.value='';mName.value='';mStake.value='';mPhone.value=''}
+function fillMember(){const m=db.members.find(x=>x.book===cBook.value);cName.value=m?.name||'';cStake.value=m?.stake||'';if(m)cAmount.value=(Number(m.stake)*Number(cCount.value||1))}
+cCount.addEventListener('input',fillMember);
+function addContribution(){
+ const book=cBook.value,m=db.members.find(x=>x.book===book), amount=Number(cAmount.value), date=cDate.value||today();
+ if(!m||!amount)return alert('Sélectionnez un membre et indiquez le montant.');
+ db.operations.push({id:crypto.randomUUID(),type:'cotisation',book,name:m.name,stake:m.stake,count:Number(cCount.value||1),amount,date,note:cNote.value.trim()});
+ cAmount.value='';cNote.value='';persist();render();
+}
+function addWithdrawal(){
+ const book=rBook.value.trim(),amount=Number(rAmount.value),date=rDate.value||today();
+ if(!book||!amount)return alert('N° carnet et montant sont obligatoires.');
+ db.operations.push({id:crypto.randomUUID(),type:'retrait',book,amount,date,note:rNote.value.trim()});
+ rAmount.value='';rNote.value='';persist();render();
+}
+function filteredOps(){
+ let a=db.operations.slice().sort((x,y)=>y.date.localeCompare(x.date));
+ if(fromDate.value)a=a.filter(x=>x.date>=fromDate.value); if(toDate.value)a=a.filter(x=>x.date<=toDate.value); if(typeFilter.value)a=a.filter(x=>x.type===typeFilter.value); return a;
+}
+function render(){
+ sMembers.textContent=db.members.length;
+ const ins=db.operations.filter(x=>x.type==='cotisation').reduce((s,x)=>s+Number(x.amount),0);
+ const outs=db.operations.filter(x=>x.type==='retrait').reduce((s,x)=>s+Number(x.amount),0);
+ sIn.textContent=money(ins);sOut.textContent=money(outs);sCash.textContent=money(ins-outs);
+ membersTable.innerHTML=db.members.length?'<table><tr><th>N° carnet</th><th>Nom</th><th>Mise</th><th>Téléphone</th><th>Actions</th></tr>'+db.members.map(m=>`<tr><td>${esc(m.book)}</td><td>${esc(m.name)}</td><td>${money(m.stake)}</td><td>${esc(m.phone)}</td><td><button class="small" onclick="editMember('${escAttr(m.book)}')">Modifier</button> <button class="small danger" onclick="deleteMember('${escAttr(m.book)}')">Supprimer</button></td></tr>`).join('')+'</table>':'<div class="empty">Aucun membre.</div>';
+ cBook.innerHTML='<option value="">Choisir…</option>'+db.members.map(m=>`<option value="${escAttr(m.book)}">${esc(m.book)} — ${esc(m.name)}</option>`).join('');
+ operationsTable.innerHTML=filteredOps().length?'<table><tr><th>Date</th><th>Type</th><th>N° carnet</th><th>Nom</th><th>Montant</th><th>Détail</th><th>Action</th></tr>'+filteredOps().map(o=>`<tr><td>${o.date}</td><td>${o.type==='cotisation'?'Cotisation':'Retrait'}</td><td>${esc(o.book)}</td><td>${esc(o.name||'')}</td><td class="${o.type==='cotisation'?'positive':'negative'}">${money(o.amount)}</td><td>${o.type==='cotisation'?(o.count||1)+' mise(s)':'Mise brute'} ${esc(o.note||'')}</td><td><button class="small" onclick="editOperation('${escAttr(o.id)}')">Modifier</button></td></tr>`).join('')+'</table>':'<div class="empty">Aucune opération.</div>';
+ renderReports();
+}
+function periodMatch(date,period,ref){
+ if(period==='day')return date===ref;
+ if(period==='month')return date.slice(0,7)===ref.slice(0,7);
+ return date.slice(0,4)===ref.slice(0,4);
+}
+function renderReports(){
+ const p=reportPeriod.value,ref=reportDate.value||today(),ops=db.operations.filter(o=>periodMatch(o.date,p,ref));
+ const ins=ops.filter(o=>o.type==='cotisation').reduce((s,o)=>s+Number(o.amount),0),outs=ops.filter(o=>o.type==='retrait').reduce((s,o)=>s+Number(o.amount),0);
+ reportCash.textContent=money(ins-outs);
+ reportDetails.innerHTML=`<table><tr><th>Période</th><th>Total entrées</th><th>Total sorties</th><th>Situation caisse</th></tr><tr><td>${p==='day'?'Journalière':p==='month'?'Mensuelle':'Annuelle'} (${ref})</td><td class="positive">${money(ins)}</td><td class="negative">${money(outs)}</td><td><b>${money(ins-outs)}</b></td></tr></table>`;
+}
+function downloadBackup(){const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tontine-manager-sauvegarde-'+today()+'.json';a.click();URL.revokeObjectURL(a.href)}
+function restoreBackup(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.users||!x.members||!x.operations)throw 0;db=x;persist();location.reload()}catch{alert('Fichier de sauvegarde invalide.')}};r.readAsText(f)}
+
+function editOperation(id){
+ const o=db.operations.find(x=>x.id===id); if(!o)return;
+ editOpId.value=o.id;editType.value=o.type;editBook.value=o.book||'';editDate.value=o.date||today();
+ editAmount.value=o.amount||0;editName.value=o.name||'';editStake.value=o.stake||'';
+ editCount.value=o.count||1;editNote.value=o.note||'';
+ editContributionFields.classList.toggle('hidden',o.type!=='cotisation');
+ editOpModal.classList.remove('hidden');
+}
+function closeEditOperation(){editOpModal.classList.add('hidden')}
+function saveEditedOperation(){
+ const o=db.operations.find(x=>x.id===editOpId.value); if(!o)return;
+ const amount=Number(editAmount.value), date=editDate.value||today(), book=editBook.value.trim();
+ if(!book||!amount||!date)return alert('N° carnet, date et montant sont obligatoires.');
+ o.book=book;o.amount=amount;o.date=date;o.note=editNote.value.trim();
+ if(o.type==='cotisation'){
+   o.name=editName.value.trim();
+   o.stake=Number(editStake.value)||0;
+   o.count=Number(editCount.value)||1;
+ } else {
+   delete o.name;delete o.stake;delete o.count;
+ }
+ persist();closeEditOperation();render();
+}
+
+function resetData(){if(confirm('Cette action effacera toutes les données locales. Continuer ?')){localStorage.removeItem(KEY);location.reload()}}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function escAttr(s){return String(s??'').replace(/'/g,"\\'")}
+if(db.currentUser)startApp();
+else showAuth('login');
+</script>
+</body>
+</html>
